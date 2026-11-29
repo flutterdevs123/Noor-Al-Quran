@@ -2,7 +2,13 @@ import 'package:get/get.dart';
 import '../../view/audio_quran_screen.dart';
 import '../../view/credits_screen.dart';
 import '../../view/home_screen.dart';
+import '../../view/islamic_calendar_screen.dart';
+import '../../view/main_nav_shell_screen.dart';
+import '../../view/masnoon_duas_screen.dart';
+import '../../view/others_hub_screen.dart';
+import '../../view/qibla_finder_screen.dart';
 import '../../view/quran_index_view.dart';
+import '../../view/settings_screen.dart';
 import '../../view/splash_screen.dart';
 import '../../view/surah_reader_screen.dart';
 import '../../view_model/home_controller.dart';
@@ -26,11 +32,24 @@ class AppPages {
       transition: Transition.fadeIn,
       transitionDuration: AppConstants.routeTransitionDuration,
     ),
+    GetPage<MainNavShellScreen>(
+      name: AppRoutes.mainNav,
+      page: () => const MainNavShellScreen(),
+      binding: BindingsBuilder<HomeController>(() {
+        if (!Get.isRegistered<HomeController>()) {
+          Get.lazyPut<HomeController>(() => HomeController());
+        }
+      }),
+      transition: Transition.fadeIn,
+      transitionDuration: AppConstants.routeTransitionDuration,
+    ),
     GetPage<HomeScreen>(
       name: AppRoutes.home,
       page: () => const HomeScreen(),
       binding: BindingsBuilder<HomeController>(() {
-        Get.lazyPut<HomeController>(() => HomeController());
+        if (!Get.isRegistered<HomeController>()) {
+          Get.lazyPut<HomeController>(() => HomeController());
+        }
       }),
       transition: Transition.fadeIn,
       transitionDuration: AppConstants.routeTransitionDuration,
@@ -50,6 +69,36 @@ class AppPages {
     GetPage<SurahReaderScreen>(
       name: AppRoutes.surahReader,
       page: () => const SurahReaderScreen(),
+      transition: Transition.rightToLeftWithFade,
+      transitionDuration: AppConstants.routeTransitionDuration,
+    ),
+    GetPage<OthersHubScreen>(
+      name: AppRoutes.others,
+      page: () => const OthersHubScreen(),
+      transition: Transition.rightToLeftWithFade,
+      transitionDuration: AppConstants.routeTransitionDuration,
+    ),
+    GetPage<QiblaFinderScreen>(
+      name: AppRoutes.qiblaFinder,
+      page: () => const QiblaFinderScreen(),
+      transition: Transition.rightToLeftWithFade,
+      transitionDuration: AppConstants.routeTransitionDuration,
+    ),
+    GetPage<MasnoonDuasScreen>(
+      name: AppRoutes.masnoonDuas,
+      page: () => const MasnoonDuasScreen(),
+      transition: Transition.rightToLeftWithFade,
+      transitionDuration: AppConstants.routeTransitionDuration,
+    ),
+    GetPage<IslamicCalendarScreen>(
+      name: AppRoutes.islamicCalendar,
+      page: () => const IslamicCalendarScreen(),
+      transition: Transition.rightToLeftWithFade,
+      transitionDuration: AppConstants.routeTransitionDuration,
+    ),
+    GetPage<SettingsScreen>(
+      name: AppRoutes.settings,
+      page: () => const SettingsScreen(),
       transition: Transition.rightToLeftWithFade,
       transitionDuration: AppConstants.routeTransitionDuration,
     ),

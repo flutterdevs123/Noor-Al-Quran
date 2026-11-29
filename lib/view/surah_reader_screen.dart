@@ -13,11 +13,12 @@ import '../view_model/audio_quran_controller.dart';
 import '../view_model/quran_reader_controller.dart';
 
 /// Full-screen Quran Majeed Reader supporting two seamless modes:
-/// 1. **16-Line Mushaf Mode (`16 سطری قرآن مجید`)**: Authentic 16-line printed Mushaf
-///    layout with 3D realistic page-turn animation and Ruku (`ع`) markers.
+/// 1. **15-Line Madani Mushaf Mode (`صفحات القرآن`)**: Authentic printed Mushaf
+///    layout with 3D realistic page-turn animation, Manzil, Para quarters,
+///    and Ruku (`ع`) markers.
 /// 2. **Ayah-by-Ayah & Translation Mode**: Premium separated Ayah cards with
 ///    Uthmani Arabic (`﴿١١٣﴾`), Nastaliq Urdu (`نستعلیق`), English translation,
-///    and explicit Ruku section dividers.
+///    Para quarter indicators, and explicit Ruku section dividers.
 class SurahReaderScreen extends StatefulWidget {
   const SurahReaderScreen({super.key});
 
@@ -67,80 +68,84 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
 
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       builder: (BuildContext ctx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20.sz, 4.sz, 20.sz, 24.sz),
-          child: Obx(() {
-            final settings = controller.settingsService;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Reader Mode & Typography Settings',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20.sz, 4.sz, 20.sz, 24.sz),
+            child: Obx(() {
+              final settings = controller.settingsService;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Reader Mode & Typography Settings',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                12.vSpace,
+                  12.vSpace,
 
-                // Reading Mode Switcher inside Settings Sheet
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('16-Line Mushaf Mode (16 سطری قرآن)'),
-                  subtitle: const Text(
-                    'Classic 16-line printed Mushaf with 3D page-turn animation',
+                  // Reading Mode Switcher inside Settings Sheet
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Madani Mushaf Mode (15-Line)'),
+                    subtitle: const Text(
+                      'Classic printed Mushaf with 3D page-turn animation',
+                    ),
+                    value: settings.isMushaf16LineMode.value,
+                    onChanged: settings.setMushaf16LineMode,
                   ),
-                  value: settings.isMushaf16LineMode.value,
-                  onChanged: settings.setMushaf16LineMode,
-                ),
 
-                // Urdu Translation Toggle
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Urdu Translation (اردو ترجمہ - نستعلیق)'),
-                  subtitle: const Text('Fateh Muhammad Jalandhry'),
-                  value: settings.showUrduTranslation.value,
-                  onChanged: settings.setShowUrduTranslation,
-                ),
+                  // Urdu Translation Toggle
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Urdu Translation (اردو ترجمہ - نستعلیق)'),
+                    subtitle: const Text('Fateh Muhammad Jalandhry'),
+                    value: settings.showUrduTranslation.value,
+                    onChanged: settings.setShowUrduTranslation,
+                  ),
 
-                // English Translation Toggle
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('English Translation'),
-                  subtitle: const Text('Muhammad Asad'),
-                  value: settings.showEnglishTranslation.value,
-                  onChanged: settings.setShowEnglishTranslation,
-                ),
-                8.vSpace,
+                  // English Translation Toggle
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('English Translation'),
+                    subtitle: const Text('Muhammad Asad'),
+                    value: settings.showEnglishTranslation.value,
+                    onChanged: settings.setShowEnglishTranslation,
+                  ),
+                  8.vSpace,
 
-                // Arabic Font Size Slider
-                Text(
-                  'Arabic Font Size (${settings.quranFontSize.value.toInt()} pt)',
-                  style: textTheme.labelLarge,
-                ),
-                Slider(
-                  min: AppConstants.minQuranFontSize,
-                  max: AppConstants.maxQuranFontSize,
-                  value: settings.quranFontSize.value,
-                  onChanged: settings.setQuranFontSize,
-                ),
+                  // Arabic Font Size Slider
+                  Text(
+                    'Arabic Font Size (${settings.quranFontSize.value.toInt()} pt)',
+                    style: textTheme.labelLarge,
+                  ),
+                  Slider(
+                    min: AppConstants.minQuranFontSize,
+                    max: AppConstants.maxQuranFontSize,
+                    value: settings.quranFontSize.value,
+                    onChanged: settings.setQuranFontSize,
+                  ),
 
-                // Translation Font Size Slider
-                Text(
-                  'Translation Font Size (${settings.translationFontSize.value.toInt()} pt)',
-                  style: textTheme.labelLarge,
-                ),
-                Slider(
-                  min: AppConstants.minTranslationFontSize,
-                  max: AppConstants.maxTranslationFontSize,
-                  value: settings.translationFontSize.value,
-                  onChanged: settings.setTranslationFontSize,
-                ),
-              ],
-            );
-          }),
+                  // Translation Font Size Slider
+                  Text(
+                    'Translation Font Size (${settings.translationFontSize.value.toInt()} pt)',
+                    style: textTheme.labelLarge,
+                  ),
+                  Slider(
+                    min: AppConstants.minTranslationFontSize,
+                    max: AppConstants.maxTranslationFontSize,
+                    value: settings.translationFontSize.value,
+                    onChanged: settings.setTranslationFontSize,
+                  ),
+                ],
+              );
+            }),
+          ),
         );
       },
     );
@@ -160,6 +165,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
       final bool isLoading = controller.isSurahLoading.value;
       final bool is16LineMode =
           controller.settingsService.isMushaf16LineMode.value;
+      final int manzilNumber = controller.getManzilForSurah(surah.number);
 
       if (!isLoading && !is16LineMode && ayahs.isNotEmpty) {
         _scrollToTargetAyahIfNeeded(
@@ -187,13 +193,15 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                 ),
               ),
               Text(
-                '${surah.revelationLabel} • ${surah.versesCount} Ayahs',
+                '${surah.revelationLabel} • ${surah.versesCount} Ayahs • Manzil $manzilNumber',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: textTheme.labelSmall,
               ),
             ],
           ),
           actions: <Widget>[
-            // Quick Mode Toggle Pill: 16-Line Mushaf vs Ayah Translation
+            // Quick Mode Toggle Pill: Mushaf vs Ayah Translation
             Padding(
               padding: EdgeInsets.symmetric(vertical: 8.sz),
               child: InkWell(
@@ -224,7 +232,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                       ),
                       4.hSpace,
                       Text(
-                        is16LineMode ? '16-Line' : 'Tarjuma',
+                        is16LineMode ? 'Mushaf' : 'Tarjuma',
                         style: textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: context.colorScheme.onPrimaryContainer,
@@ -334,6 +342,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                     context: context,
                     textTheme: textTheme,
                     ayah: ayah,
+                    manzilNumber: manzilNumber,
                   ),
                   if (isRukuEnd)
                     _buildRukuDividerBanner(
@@ -346,8 +355,9 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
             );
           },
         ),
-        bottomNavigationBar:
-        is16LineMode ? null : _buildSurahSwitcherBar(context, textTheme, surah),
+        bottomNavigationBar: is16LineMode
+            ? null
+            : _buildSurahSwitcherBar(context, textTheme, surah),
       );
     });
   }
@@ -376,7 +386,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
           ),
           6.vSpace,
           Text(
-            'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+            'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
             textAlign: TextAlign.center,
             textDirection: TextDirection.rtl,
             style: TextStyle(
@@ -394,7 +404,10 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
     required BuildContext context,
     required TextTheme textTheme,
     required QuranAyahModel ayah,
+    required int manzilNumber,
   }) {
+    final String paraQuarterAr = controller.getParaQuarterArabicLabel(ayah);
+
     return Obx(() {
       final settings = controller.settingsService;
       final bool isHighlighted =
@@ -424,7 +437,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                // Top Metadata Strip: Ayah Number, Para, Page, Ruku & Quick Actions
+                // Top Metadata Strip: Ayah Number, Para + Quarter, Manzil, Page, Ruku & Actions
                 Container(
                   padding: ResponsiveUtils.symmetricPadding(
                     horizontal: 10,
@@ -455,9 +468,9 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                         ),
                       ),
                       8.hSpace,
-                      Flexible(
+                      Expanded(
                         child: Text(
-                          'Para ${ayah.juz} • Pg ${ayah.page} • Ruku ${ayah.ruku}',
+                          'Para ${ayah.juz} ($paraQuarterAr) • Manzil $manzilNumber • Pg ${ayah.page} • Ruku ${ayah.ruku}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.labelSmall,

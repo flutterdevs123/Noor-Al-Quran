@@ -25,7 +25,11 @@ class QuranIndexScreen extends StatelessWidget {
 /// Reusable Offline Quran Index body hosting:
 /// - Continue Reading hero card (`lastReadSurah:lastReadAyah`)
 /// - 1-Tap Complete Quran Offline Download progress banner (`X / 114 Surahs`)
-/// - Search input & 3-segment index switcher (114 Surahs, 30 Paras, Bookmarks)
+/// - Search input & 4-segment index switcher:
+///   0 -> Surahs (114)
+///   1 -> Paras (30) with Arba (1/4), Nisf (1/2), and Salasa (3/4) quick-jump chips
+///   2 -> Manazil (7)
+///   3 -> Bookmarks
 class QuranIndexView extends GetView<QuranReaderController> {
   const QuranIndexView({super.key});
 
@@ -69,7 +73,7 @@ class QuranIndexView extends GetView<QuranReaderController> {
           ),
         ),
 
-        // Segmented Index Switcher (Surahs | Paras | Bookmarks)
+        // Segmented Index Switcher (Surahs | Paras | Manazil | Saved)
         Padding(
           padding: ResponsiveUtils.symmetricPadding(
             horizontal: 14,
@@ -79,9 +83,10 @@ class QuranIndexView extends GetView<QuranReaderController> {
             return SegmentedButton<int>(
               showSelectedIcon: false,
               segments: const <ButtonSegment<int>>[
-                ButtonSegment<int>(value: 0, label: Text('Surahs (114)')),
-                ButtonSegment<int>(value: 1, label: Text('Paras (30)')),
-                ButtonSegment<int>(value: 2, label: Text('Bookmarks')),
+                ButtonSegment<int>(value: 0, label: Text('Surahs')),
+                ButtonSegment<int>(value: 1, label: Text('Paras')),
+                ButtonSegment<int>(value: 2, label: Text('Manazil')),
+                ButtonSegment<int>(value: 3, label: Text('Saved')),
               ],
               selected: <int>{controller.activeIndexTab.value},
               onSelectionChanged: (Set<int> selection) {
@@ -98,6 +103,8 @@ class QuranIndexView extends GetView<QuranReaderController> {
               case 1:
                 return _buildParasList(context);
               case 2:
+                return _buildManazilList(context);
+              case 3:
                 return _buildBookmarksList(context);
               default:
                 return _buildSurahsList(context);
@@ -254,6 +261,8 @@ class QuranIndexView extends GetView<QuranReaderController> {
       separatorBuilder: (_, __) => 8.vSpace,
       itemBuilder: (BuildContext context, int index) {
         final SurahMeta surah = surahs[index];
+        final int manzilNum = controller.getManzilForSurah(surah.number);
+
         return Obx(() {
           final bool isOffline =
           controller.cachedSurahNumbers.contains(surah.number);
@@ -311,7 +320,7 @@ class QuranIndexView extends GetView<QuranReaderController> {
                           ),
                           2.vSpace,
                           Text(
-                            '${surah.revelationLabel} • ${surah.versesCount} Ayahs • Para ${surah.startJuz}',
+                            '${surah.revelationLabel} • ${surah.versesCount} Ayahs • Para ${surah.startJuz} • Manzil $manzilNum',
                             style: context.textTheme.bodySmall,
                           ),
                         ],
@@ -337,6 +346,8 @@ class QuranIndexView extends GetView<QuranReaderController> {
     );
   }
 
+  /// Displays all 30 Paras with interactive quarter chips:
+  /// Start (`آغاز`), Arba 1/4 (`ربع`), Nisf 1/2 (`نصف`), and Salasa 3/4 (`ثلاثہ`).
   Widget _buildParasList(BuildContext context) {
     final List<ParaMeta> paras = controller.filteredParas;
     return ListView.separated(
@@ -361,54 +372,125 @@ class QuranIndexView extends GetView<QuranReaderController> {
                 horizontal: 12,
                 vertical: 11,
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  CircleAvatar(
-                    radius: 18.r,
-                    backgroundColor: context.colorScheme.secondaryContainer,
-                    child: Text(
-                      '${para.number}',
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.bold,
-                        color: context.colorScheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
-                  12.hSpace,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'Para ${para.number} • ${para.englishName}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                  Row(
+                    children: <Widget>[
+                      CircleAvatar(
+                        radius: 18.r,
+                        backgroundColor: context.colorScheme.secondaryContainer,
+                        child: Text(
+                          '${para.number}',
+                          style: TextStyle(
+                            fontSize: 12.sp,
+                            fontWeight: FontWeight.bold,
+                            color: context.colorScheme.onSecondaryContainer,
                           ),
                         ),
-                        2.vSpace,
-                        Text(
-                          'Starts at Surah ${startSurahMeta.englishName} (${para.startSurah}:${para.startAyah})',
-                          style: context.textTheme.bodySmall,
+                      ),
+                      12.hSpace,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Para ${para.number} • ${para.englishName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            2.vSpace,
+                            Text(
+                              'Starts at Surah ${startSurahMeta.englishName} (${para.startSurah}:${para.startAyah})',
+                              style: context.textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      8.hSpace,
+                      Text(
+                        para.arabicName,
+                        style: TextStyle(
+                          fontFamily: 'KFGQPCUthmanTahaNaskh',
+                          fontSize: 20.sp,
+                          fontWeight: FontWeight.bold,
+                          color: context.colorScheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
-                  8.hSpace,
-                  Text(
-                    para.arabicName,
-                    style: TextStyle(
-                      fontFamily: 'KFGQPCUthmanTahaNaskh',
-                      fontSize: 20.sp,
-                      fontWeight: FontWeight.bold,
-                      color: context.colorScheme.primary,
+                  8.vSpace,
+                  Wrap(
+                    spacing: 6.sz,
+                    runSpacing: 6.sz,
+                    children: List<Widget>.generate(
+                      QuranReaderController.paraQuarterLabels.length,
+                          (int qIdx) {
+                        final ({String en, String ar}) label =
+                        QuranReaderController.paraQuarterLabels[qIdx];
+                        return ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.symmetric(horizontal: 4.sz),
+                          label: Text(
+                            '${label.en} • ${label.ar}',
+                            style: context.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onPressed: () => controller.openParaQuarter(
+                            paraNumber: para.number,
+                            quarterIndex: qIdx,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
               ),
             ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Displays all 7 Manazil of the Holy Quran for weekly completion navigation.
+  Widget _buildManazilList(BuildContext context) {
+    final manazil = QuranReaderController.allManazil;
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(14.sz, 4.sz, 14.sz, 20.sz),
+      itemCount: manazil.length,
+      separatorBuilder: (_, __) => 8.vSpace,
+      itemBuilder: (BuildContext context, int index) {
+        final item = manazil[index];
+        return Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: context.colorScheme.primaryContainer,
+              child: Text(
+                '${item.number}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: context.colorScheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+            title: Text(
+              item.title,
+              style: context.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              '${item.rangeLabel} (Surahs ${item.startSurah}–${item.endSurah})',
+              style: context.textTheme.bodySmall,
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => controller.openManzil(item.number),
           ),
         );
       },
@@ -474,8 +556,8 @@ class QuranIndexView extends GetView<QuranReaderController> {
             trailing: IconButton(
               tooltip: 'Remove Bookmark',
               icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () =>
-                  controller.settingsService.toggleBookmarkAyah(surahNum, ayahNum),
+              onPressed: () => controller.settingsService
+                  .toggleBookmarkAyah(surahNum, ayahNum),
             ),
             onTap: () => controller.openSurah(
               surahNumber: surahNum,

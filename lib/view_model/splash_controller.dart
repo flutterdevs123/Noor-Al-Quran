@@ -6,7 +6,7 @@ import '../res/routes/app_routes.dart';
 import '../res/services/settings_service.dart';
 import 'base_controller.dart';
 
-/// Displays Noor Al-Quran splash screen for 3 seconds while running local readiness checks.
+/// Displays the Noor Al-Quran splash screen while running local readiness checks.
 class SplashController extends BaseController {
   final SettingsService _settingsService = Get.find<SettingsService>();
 
@@ -20,7 +20,7 @@ class SplashController extends BaseController {
     });
   }
 
-  /// Runs startup storage & locale checks in parallel with the 3-second splash display.
+  /// Runs startup storage & locale checks in parallel with the splash display.
   Future<void> initializeApp() async {
     await runSafely<void>(
           () async {
@@ -31,7 +31,7 @@ class SplashController extends BaseController {
           Future<void>.delayed(AppConstants.splashDisplayDuration),
         ]);
 
-        Get.offAllNamed(AppRoutes.home);
+        Get.offAllNamed<void>(AppRoutes.mainNav);
       },
       fallbackErrorMessage: AppStrings.storageInitError.tr,
     );

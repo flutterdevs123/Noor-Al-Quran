@@ -11,6 +11,7 @@ import '../res/services/settings_service.dart';
 import '../res/services/status_image_saver_service.dart';
 import '../res/utils/islamic_calendar_utils.dart';
 import 'base_controller.dart';
+import 'prayer_qibla_controller.dart';
 
 /// ViewModel for the main Dashboard screen.
 class HomeController extends BaseController {
@@ -98,10 +99,14 @@ class HomeController extends BaseController {
     }
   }
 
-  /// Updates Hijri moon-sighting offset from the Dual Calendar sheet and refreshes feed.
+  /// Updates Hijri moon-sighting offset and refreshes both the daily feed and prayer schedule.
   Future<void> updateHijriOffset(int newOffset) async {
     await settingsService.setHijriDayOffset(newOffset);
     await loadLiveDailyFeed(forceRefresh: true);
+
+    if (Get.isRegistered<PrayerQiblaController>()) {
+      await Get.find<PrayerQiblaController>().refreshPrayerScheduleOnly();
+    }
   }
 
   /// Toggles manual Pause / Resume on the live Ayah & Hadith ticker.
@@ -135,6 +140,7 @@ class HomeController extends BaseController {
         isUrdu: settingsService.isUrdu,
       );
 
+      if (!context.mounted) return;
       Get.snackbar(
         AppConstants.appName,
         saved
@@ -162,7 +168,9 @@ class HomeController extends BaseController {
   }
 
   void _advanceToNextSlide() {
-    if (_isUserDragging || isTickerPaused.value || !tickerPageController.hasClients) {
+    if (_isUserDragging ||
+        isTickerPaused.value ||
+        !tickerPageController.hasClients) {
       return;
     }
 

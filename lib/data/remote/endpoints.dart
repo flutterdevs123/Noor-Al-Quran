@@ -1,4 +1,5 @@
-/// Central API endpoint definitions for Quran, Sahih Hadith, and Translation services.
+/// Central API endpoint definitions for Quran, Sahih Hadith, Prayer Timings,
+/// Hijri Calendar, and Translation services.
 class Endpoints {
   Endpoints._();
 
@@ -13,6 +14,28 @@ class Endpoints {
   /// Muhammad Asad English translation, and Fateh Muhammad Jalandhry Urdu translation.
   static String quranSurahEditions(int surahNumber) =>
       '$quranBaseUrl/surah/$surahNumber/editions/quran-uthmani,en.asad,ur.jalandhry';
+
+  // AlAdhan Prayer Timings & Live Hijri Calendar API
+  static const String alAdhanBaseUrl = 'https://api.aladhan.com/v1';
+
+  /// Fetches daily prayer timings (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Sunset,
+  /// Isha) and Hijri date for the given coordinates and juristic school.
+  static String prayerTimingsByCoordinates({
+    required String dateDDMMYYYY,
+    required double latitude,
+    required double longitude,
+    int method = 1,
+    int school = 1,
+  }) =>
+      '$alAdhanBaseUrl/timings/$dateDDMMYYYY'
+          '?latitude=$latitude&longitude=$longitude&method=$method&school=$school';
+
+  /// Fetches live Gregorian-to-Hijri calendar mapping for an entire month.
+  static String gregorianToHijriCalendar({
+    required int month,
+    required int year,
+  }) =>
+      '$alAdhanBaseUrl/gToHCalendar/${month.toString().padLeft(2, '0')}/$year';
 
   // Sahih al-Bukhari Open Hadith CDN API
   static const String hadithCdnBaseUrl =

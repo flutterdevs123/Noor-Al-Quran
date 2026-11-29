@@ -2,9 +2,11 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/qari_model.dart';
 import '../../models/quran_ayah_model.dart';
+import '../../view_model/quran_reader_controller.dart';
 import '../constants/app_constants.dart';
 import '../responsive/responsive_extensions.dart';
 import '../responsive/responsive_utils.dart';
@@ -37,7 +39,8 @@ class _MadaniMushafPage {
 /// - True 604-page Madani Mushaf pagination (`ayah.page`)
 /// - 3D perspective page-flip animation (RTL Arabic swipe + tap zones)
 /// - FittedBox ornamental verse rosettes so 1-, 2-, and 3-digit numbers never clip
-/// - Dedicated outer margin column for Ruku (`ع`) and Sajdah (`سجدہ`) markers
+/// - Dedicated outer margin column for Ruku (`ع`), Para quarter (`ربع`/`نصف`/`ثلاثہ`),
+///   Manzil, and Sajdah (`سجدہ`) markers
 /// - Per-Ayah tap highlighting & Nastaliq Urdu / English translation sheet
 class Mushaf16LineReader extends StatefulWidget {
   final SurahMeta surah;
@@ -75,6 +78,11 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
   double _currentPageValue = 0.0;
   int _activePageIndex = 0;
   int? _selectedAyahNumber;
+
+  QuranReaderController? get _readerController =>
+      Get.isRegistered<QuranReaderController>()
+          ? Get.find<QuranReaderController>()
+          : null;
 
   @override
   void initState() {
@@ -333,11 +341,14 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                                       ),
                                     ),
                                     8.hSpace,
-                                    Text(
-                                      'Para ${ay.juz} • Page ${ay.page} • Ruku ${ay.ruku}',
-                                      style: textTheme.labelSmall,
+                                    Expanded(
+                                      child: Text(
+                                        'Para ${ay.juz} • Page ${ay.page} • Ruku ${ay.ruku}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.labelSmall,
+                                      ),
                                     ),
-                                    const Spacer(),
                                     IconButton(
                                       tooltip: 'Copy Ayah',
                                       visualDensity: VisualDensity.compact,
@@ -438,8 +449,8 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
         final double outerWidth = constraints.maxWidth - 16.sz;
         final double outerHeight = constraints.maxHeight - 12.sz;
 
-        // Reserve 34.sz on the left margin for Ruku (`ع`) & Sajdah markers
-        final double marginStripWidth = 34.sz;
+        // Reserve 36.sz on the left margin for Ruku (`ع`), Para quarter, & Sajdah markers
+        final double marginStripWidth = 36.sz;
         final double innerTextWidth =
         (outerWidth - marginStripWidth - 36.sz).clamp(200.0, 900.0);
         final double bodyAvailableHeight =
@@ -542,8 +553,17 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
       lineHeightMultiplier: lineHeightMultiplier,
     );
 
+    final QuranAyahModel firstAyah = pageData.ayahs.first;
+    final QuranReaderController? readerCtrl = _readerController;
+    final String paraQuarterAr =
+        readerCtrl?.getParaQuarterArabicLabel(firstAyah) ?? 'آغاز';
+    final int manzilNum =
+        readerCtrl?.getManzilForSurah(widget.surah.number) ?? 1;
+
     final String arabicJuz =
     QuranAyahModel.toArabicIndicDigits(pageData.juzNumber);
+    final String arabicManzil =
+    QuranAyahModel.toArabicIndicDigits(manzilNum);
     final String arabicMushafPage =
     QuranAyahModel.toArabicIndicDigits(pageData.mushafPageNumber);
     final String arabicCurrentIdx =
@@ -580,22 +600,27 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
         ),
         child: Column(
           children: <Widget>[
-            // Compact Top Header: Uniform Arabic-Indic Numerals, NO duplicate Surah name
+            // Compact Top Header with Juz + Quarter (`ربع`/`نصف`/`ثلاثہ`), Page, and Ruku
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
-                Text(
-                  'الجزء $arabicJuz',
-                  style: TextStyle(
-                    fontFamily: AppConstants.quranUthmaniFontFamily,
-                    fontSize: 13.5.sp,
-                    fontWeight: FontWeight.bold,
-                    color: context.colorScheme.primary,
+                Flexible(
+                  child: Text(
+                    'الجزء $arabicJuz ($paraQuarterAr)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppConstants.quranUthmaniFontFamily,
+                      fontSize: 13.sp,
+                      fontWeight: FontWeight.bold,
+                      color: context.colorScheme.primary,
+                    ),
                   ),
                 ),
+                4.hSpace,
                 Container(
                   padding: ResponsiveUtils.symmetricPadding(
-                    horizontal: 10,
+                    horizontal: 8,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
@@ -604,22 +629,27 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                     borderRadius: BorderRadius.circular(12.r),
                   ),
                   child: Text(
-                    'صفحة $arabicMushafPage  •  $arabicCurrentIdx / $arabicTotalIdx',
+                    'صفحة $arabicMushafPage • $arabicCurrentIdx/$arabicTotalIdx',
                     style: TextStyle(
                       fontFamily: AppConstants.quranUthmaniFontFamily,
-                      fontSize: 12.sp,
+                      fontSize: 11.5.sp,
                       fontWeight: FontWeight.bold,
                       color: context.colorScheme.onPrimaryContainer,
                     ),
                   ),
                 ),
-                Text(
-                  'الركوع ${QuranAyahModel.toArabicIndicDigits(pageData.ayahs.first.ruku)}',
-                  style: TextStyle(
-                    fontFamily: AppConstants.quranUthmaniFontFamily,
-                    fontSize: 13.5.sp,
-                    fontWeight: FontWeight.bold,
-                    color: context.colorScheme.primary,
+                4.hSpace,
+                Flexible(
+                  child: Text(
+                    'الركوع ${QuranAyahModel.toArabicIndicDigits(firstAyah.ruku)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppConstants.quranUthmaniFontFamily,
+                      fontSize: 13.sp,
+                      fontWeight: FontWeight.bold,
+                      color: context.colorScheme.primary,
+                    ),
                   ),
                 ),
               ],
@@ -627,15 +657,15 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
             4.vSpace,
             Divider(height: 1, color: borderClr),
 
-            // Main Mushaf Body: Outer Side Margin (Ruku `ع` & Sajdah) + 15-Line Text Frame
+            // Main Mushaf Body: Outer Side Margin (Manzil, Para Quarter, Ruku `ع`, Sajdah) + 15-Line Text
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // Left Outer Margin Strip for Ruku (`ع`) & Sajdah (`سجدہ`) Markers
+                  // Left Outer Margin Strip for Manzil, Quarter, Ruku (`ع`) & Sajdah (`سجدہ`) Markers
                   Container(
                     width: marginStripWidth,
-                    padding: EdgeInsets.symmetric(vertical: 8.sz),
+                    padding: EdgeInsets.symmetric(vertical: 6.sz),
                     decoration: BoxDecoration(
                       border: Border(
                         right: BorderSide(
@@ -647,6 +677,18 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: <Widget>[
+                        _buildMarginPillBadge(
+                          context: context,
+                          topText: 'منزل',
+                          bottomText: arabicManzil,
+                          accentColor: context.colorScheme.primary,
+                        ),
+                        _buildMarginPillBadge(
+                          context: context,
+                          topText: paraQuarterAr,
+                          bottomText: arabicJuz,
+                          accentColor: goldAccent,
+                        ),
                         if (pageData.completedRukus.isNotEmpty)
                           ...pageData.completedRukus.map(
                                 (int rukuNum) => _buildMarginRukuBadge(
@@ -670,13 +712,17 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                                 width: 0.9,
                               ),
                             ),
-                            child: Text(
-                              'سجدہ',
-                              style: TextStyle(
-                                fontFamily: AppConstants.quranUthmaniFontFamily,
-                                fontSize: 10.sp,
-                                fontWeight: FontWeight.bold,
-                                color: context.appColors.sajdahMarker,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'سجدہ',
+                                style: TextStyle(
+                                  fontFamily:
+                                  AppConstants.quranUthmaniFontFamily,
+                                  fontSize: 10.sp,
+                                  fontWeight: FontWeight.bold,
+                                  color: context.appColors.sajdahMarker,
+                                ),
                               ),
                             ),
                           ),
@@ -752,50 +798,69 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
               ),
             ),
 
-            // High-Contrast, Unambiguous RTL Navigation Footer
+            // Overflow-Safe RTL Navigation Footer
             Divider(height: 1, color: borderClr),
-            5.vSpace,
+            4.vSpace,
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
                 // Left Button (RTL Forward = Next Page, or Next Surah on last page)
-                TextButton.icon(
+                TextButton(
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.symmetric(horizontal: 8.sz),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 4.sz,
+                      vertical: 4.sz,
+                    ),
                     foregroundColor: context.colorScheme.onSurface,
                   ),
                   onPressed: () => _turnToPage(pageData.pageIndex + 1),
-                  icon: Icon(
-                    Icons.chevron_left_rounded,
-                    size: 20.sz,
-                    color: context.colorScheme.primary,
-                  ),
-                  label: Text(
-                    isLastPage ? 'Next Surah' : 'Next Page',
-                    style: textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: context.colorScheme.onSurface,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        Icons.chevron_left_rounded,
+                        size: 18.sz,
+                        color: context.colorScheme.primary,
+                      ),
+                      2.hSpace,
+                      Text(
+                        isLastPage ? 'Next Surah' : 'Next Page',
+                        style: textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: context.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
-                // Center Helper Pill
-                Container(
-                  padding: ResponsiveUtils.symmetricPadding(
-                    horizontal: 10,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(10.r),
-                  ),
-                  child: Text(
-                    'Tap any Ayah for Tarjuma',
-                    style: textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: context.colorScheme.onSurface,
+                // Center Flexible Helper Pill
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4.sz),
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: ResponsiveUtils.symmetricPadding(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Text(
+                        'Tap Ayah for Tarjuma',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelSmall?.copyWith(
+                          fontSize: 10.sp,
+                          fontWeight: FontWeight.w600,
+                          color: context.colorScheme.onSurface,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -804,7 +869,12 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                 TextButton(
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.symmetric(horizontal: 8.sz),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 4.sz,
+                      vertical: 4.sz,
+                    ),
                     foregroundColor: context.colorScheme.onSurface,
                   ),
                   onPressed: (isFirstPage && widget.surah.number == 1)
@@ -815,7 +885,7 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                     children: <Widget>[
                       Text(
                         isFirstPage ? 'Prev Surah' : 'Prev Page',
-                        style: textTheme.labelMedium?.copyWith(
+                        style: textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: (isFirstPage && widget.surah.number == 1)
                               ? context.colorScheme.outline
@@ -825,7 +895,7 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                       2.hSpace,
                       Icon(
                         Icons.chevron_right_rounded,
-                        size: 20.sz,
+                        size: 18.sz,
                         color: (isFirstPage && widget.surah.number == 1)
                             ? context.colorScheme.outline
                             : context.colorScheme.primary,
@@ -912,6 +982,58 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
     return spans;
   }
 
+  /// Side-margin badge for Manzil or Para quarter (`ربع`, `نصف`, `ثلاثہ`).
+  Widget _buildMarginPillBadge({
+    required BuildContext context,
+    required String topText,
+    required String bottomText,
+    required Color accentColor,
+  }) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 3.sz, vertical: 3.sz),
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8.r),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.55),
+          width: 0.9,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              topText,
+              style: TextStyle(
+                fontFamily: AppConstants.quranUthmaniFontFamily,
+                fontSize: 9.5.sp,
+                fontWeight: FontWeight.bold,
+                color: accentColor,
+                height: 1.05,
+              ),
+            ),
+          ),
+          1.vSpace,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              bottomText,
+              style: TextStyle(
+                fontFamily: AppConstants.quranUthmaniFontFamily,
+                fontSize: 9.5.sp,
+                fontWeight: FontWeight.bold,
+                color: context.colorScheme.onSurface,
+                height: 1.0,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Side-margin Ruku badge (`ع` + Arabic-Indic Ruku number) matching printed Mushafs.
   Widget _buildMarginRukuBadge({
     required BuildContext context,
@@ -976,7 +1098,7 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+          'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
           textDirection: TextDirection.rtl,
           style: TextStyle(
             fontFamily: AppConstants.quranUthmaniFontFamily,

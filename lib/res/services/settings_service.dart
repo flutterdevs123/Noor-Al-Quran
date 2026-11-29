@@ -1,8 +1,9 @@
-
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
+import '../../models/prayer_timing_model.dart';
 import '../constants/app_constants.dart';
 
 /// Global persistent settings service backed by GetStorage.
@@ -45,6 +46,13 @@ class SettingsService extends GetxService {
   static const String _keyDailyFeedCacheJson =
       'daily_feed_cache_json';
 
+  static const String _keySavedLocationJson =
+      'saved_location_json';
+  static const String _keyCachedPrayerScheduleJson =
+      'cached_prayer_schedule_json';
+  static const String _keyPrayerNotificationsMap =
+      'prayer_notifications_map';
+
   late final GetStorage _box;
 
   // Reactive User Preferences
@@ -76,6 +84,15 @@ class SettingsService extends GetxService {
   final RxInt hijriDayOffset = 0.obs;
 
   final RxBool tilawatNotifyMe = false.obs;
+
+  // Per-prayer alert preferences (Fajr, Dhuhr, Asr, Maghrib, Isha)
+  final RxMap<String, bool> prayerNotifications = <String, bool>{
+    'Fajr': true,
+    'Dhuhr': true,
+    'Asr': true,
+    'Maghrib': true,
+    'Isha': true,
+  }.obs;
 
   // Reactive Last Read & Bookmarks State
 
@@ -268,6 +285,17 @@ class SettingsService extends GetxService {
     // Tilawat Notification
     tilawatNotifyMe.value =
         _readBool(_keyTilawatNotifyMe, false);
+
+    // Per-Prayer Notifications
+    final dynamic savedPrayerAlerts =
+    _box.read(_keyPrayerNotificationsMap);
+    if (savedPrayerAlerts is Map) {
+      savedPrayerAlerts.forEach((dynamic key, dynamic val) {
+        if (key is String && val is bool) {
+          prayerNotifications[key] = val;
+        }
+      });
+    }
   }
 
   bool _isValidBookmark(String value) {
@@ -528,6 +556,67 @@ class SettingsService extends GetxService {
     await _box.write(
       _keyDailyFeedCacheJson,
       jsonPayload,
+    );
+  }
+
+  // Persistent Location & Prayer Timetable Cache
+
+  SavedLocationData? readSavedLocation() {
+    final String? raw = _readStringOrNull(_keySavedLocationJson);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return SavedLocationData.fromJson(decoded);
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  Future<void> saveLocationData(SavedLocationData location) async {
+    await _box.write(
+      _keySavedLocationJson,
+      jsonEncode(location.toJson()),
+    );
+  }
+
+  PrayerScheduleData? readCachedSchedule() {
+    final String? raw = _readStringOrNull(_keyCachedPrayerScheduleJson);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return PrayerScheduleData.fromJson(decoded);
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  Future<void> saveCachedSchedule(PrayerScheduleData schedule) async {
+    await _box.write(
+      _keyCachedPrayerScheduleJson,
+      jsonEncode(schedule.toJson()),
+    );
+  }
+
+  // Per-Prayer Alert Preferences
+
+  bool isPrayerNotifyEnabled(String prayerName) {
+    return prayerNotifications[prayerName] ?? true;
+  }
+
+  Future<void> setPrayerNotifyEnabled(
+      String prayerName,
+      bool enabled,
+      ) async {
+    prayerNotifications[prayerName] = enabled;
+    await _box.write(
+      _keyPrayerNotificationsMap,
+      Map<String, bool>.from(prayerNotifications),
     );
   }
 
