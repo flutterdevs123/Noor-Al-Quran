@@ -41,7 +41,7 @@ class _MadaniMushafPage {
 /// - FittedBox ornamental verse rosettes so 1-, 2-, and 3-digit numbers never clip
 /// - Dedicated outer margin column for Ruku (`ع`), Para quarter (`ربع`/`نصف`/`ثلاثہ`),
 ///   Manzil, and Sajdah (`سجدہ`) markers
-/// - Per-Ayah tap highlighting & Nastaliq Urdu / English translation sheet
+/// - Per-Ayah tap highlighting, Play-from-Ayah trigger, & Nastaliq Urdu / English translation sheet
 class Mushaf16LineReader extends StatefulWidget {
   final SurahMeta surah;
   final List<QuranAyahModel> ayahs;
@@ -49,6 +49,7 @@ class Mushaf16LineReader extends StatefulWidget {
   final int? playingAyahNumber;
   final bool Function(int surahNum, int ayahNum) isAyahBookmarked;
   final ValueChanged<QuranAyahModel> onPageAyahFocused;
+  final ValueChanged<QuranAyahModel>? onPlayFromAyah;
   final Future<void> Function(int surahNum, int ayahNum) onToggleBookmark;
   final VoidCallback? onRequestNextSurah;
   final VoidCallback? onRequestPreviousSurah;
@@ -61,6 +62,7 @@ class Mushaf16LineReader extends StatefulWidget {
     this.playingAyahNumber,
     required this.isAyahBookmarked,
     required this.onPageAyahFocused,
+    this.onPlayFromAyah,
     required this.onToggleBookmark,
     this.onRequestNextSurah,
     this.onRequestPreviousSurah,
@@ -87,23 +89,45 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
   @override
   void initState() {
     super.initState();
-    _selectedAyahNumber = widget.initialAyahNumber;
+    _selectedAyahNumber = widget.playingAyahNumber ?? widget.initialAyahNumber;
     _madaniPages = _groupAyahsByMadaniMushafPage(widget.ayahs);
 
-    int initialPageIdx = 0;
-    for (int i = 0; i < _madaniPages.length; i++) {
-      if (_madaniPages[i].ayahs.any(
-            (QuranAyahModel a) => a.numberInSurah >= widget.initialAyahNumber,
-      )) {
-        initialPageIdx = i;
-        break;
-      }
-    }
+    final int targetAyah = widget.playingAyahNumber ?? widget.initialAyahNumber;
+    final int initialPageIdx = _findPageIndexForAyah(targetAyah);
 
     _activePageIndex = initialPageIdx;
     _currentPageValue = initialPageIdx.toDouble();
     _pageController = PageController(initialPage: initialPageIdx)
       ..addListener(_handlePageScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant Mushaf16LineReader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final int? newPlayingAyah = widget.playingAyahNumber;
+    if (newPlayingAyah != null &&
+        newPlayingAyah != oldWidget.playingAyahNumber) {
+      _selectedAyahNumber = newPlayingAyah;
+      final int targetPageIdx = _findPageIndexForAyah(newPlayingAyah);
+      if (targetPageIdx != _activePageIndex && _pageController.hasClients) {
+        _pageController.animateToPage(
+          targetPageIdx,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    }
+  }
+
+  int _findPageIndexForAyah(int ayahNumber) {
+    for (int i = 0; i < _madaniPages.length; i++) {
+      if (_madaniPages[i].ayahs.any(
+            (QuranAyahModel a) => a.numberInSurah >= ayahNumber,
+      )) {
+        return i;
+      }
+    }
+    return 0;
   }
 
   @override
@@ -164,8 +188,7 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
   void _handlePageScroll() {
     if (!mounted || !_pageController.hasClients) return;
     setState(() {
-      _currentPageValue =
-          _pageController.page ?? _activePageIndex.toDouble();
+      _currentPageValue = _pageController.page ?? _activePageIndex.toDouble();
     });
   }
 
@@ -228,7 +251,7 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
     return minFont;
   }
 
-  /// Opens a focused Translation & Bookmark bottom sheet when an Ayah is tapped.
+  /// Opens a focused Translation, Play-from-Ayah & Bookmark bottom sheet when an Ayah is tapped.
   void _onAyahTapped(
       BuildContext context,
       _MadaniMushafPage pageData,
@@ -279,6 +302,20 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                               ),
                             ),
                           ),
+                          if (widget.onPlayFromAyah != null)
+                            FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.symmetric(horizontal: 10.sz),
+                              ),
+                              onPressed: () {
+                                Navigator.of(ctx).pop();
+                                widget.onPlayFromAyah!(tappedAyah);
+                              },
+                              icon: Icon(Icons.play_arrow_rounded, size: 18.sz),
+                              label: const Text('Play'),
+                            ),
+                          4.hSpace,
                           TextButton(
                             onPressed: () {
                               setSheetState(() {
@@ -287,8 +324,8 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                             },
                             child: Text(
                               showAllOnPage
-                                  ? 'Selected Ayah Only'
-                                  : 'All Page Ayahs (${pageData.ayahs.length})',
+                                  ? 'Selected Only'
+                                  : 'All (${pageData.ayahs.length})',
                             ),
                           ),
                         ],
@@ -349,6 +386,20 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                                         style: textTheme.labelSmall,
                                       ),
                                     ),
+                                    if (widget.onPlayFromAyah != null)
+                                      IconButton(
+                                        tooltip: 'Play from this Ayah',
+                                        visualDensity: VisualDensity.compact,
+                                        icon: Icon(
+                                          Icons.play_circle_fill_rounded,
+                                          size: 20.sz,
+                                          color: context.colorScheme.primary,
+                                        ),
+                                        onPressed: () {
+                                          Navigator.of(ctx).pop();
+                                          widget.onPlayFromAyah!(ay);
+                                        },
+                                      ),
                                     IconButton(
                                       tooltip: 'Copy Ayah',
                                       visualDensity: VisualDensity.compact,
@@ -852,7 +903,7 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                         borderRadius: BorderRadius.circular(10.r),
                       ),
                       child: Text(
-                        'Tap Ayah for Tarjuma',
+                        'Tap Ayah for Tarjuma & Audio',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.labelSmall?.copyWith(
@@ -923,9 +974,10 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
     final List<InlineSpan> spans = <InlineSpan>[];
 
     for (final QuranAyahModel ayah in pageData.ayahs) {
+      final bool isPlayingThisAyah =
+          widget.playingAyahNumber == ayah.numberInSurah;
       final bool isSelected =
-          _selectedAyahNumber == ayah.numberInSurah ||
-              widget.playingAyahNumber == ayah.numberInSurah;
+          _selectedAyahNumber == ayah.numberInSurah || isPlayingThisAyah;
 
       spans.add(
         TextSpan(
@@ -952,10 +1004,14 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
               padding: EdgeInsets.all(2.5.sz),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: goldAccent.withValues(alpha: 0.16),
+                color: isPlayingThisAyah
+                    ? context.colorScheme.primary.withValues(alpha: 0.22)
+                    : goldAccent.withValues(alpha: 0.16),
                 border: Border.all(
-                  color: goldAccent,
-                  width: 1.35,
+                  color: isPlayingThisAyah
+                      ? context.colorScheme.primary
+                      : goldAccent,
+                  width: isPlayingThisAyah ? 1.8 : 1.35,
                 ),
               ),
               child: FittedBox(
@@ -966,7 +1022,9 @@ class _Mushaf16LineReaderState extends State<Mushaf16LineReader> {
                     fontFamily: AppConstants.quranUthmaniFontFamily,
                     fontSize: fontSize * 0.68,
                     fontWeight: FontWeight.bold,
-                    color: goldAccent,
+                    color: isPlayingThisAyah
+                        ? context.colorScheme.primary
+                        : goldAccent,
                     height: 1.0,
                   ),
                 ),

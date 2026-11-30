@@ -14,7 +14,7 @@ class QuranReaderController extends BaseController {
   final SettingsService settingsService = Get.find<SettingsService>();
   final QuranOfflineRepository _repository = QuranOfflineRepository();
 
-  // Index Tabs: 0 = Surahs (114), 1 = Paras / Juz (30), 2 = Manazil (7) & Bookmarks
+  // Index Tabs: 0 = Surahs (114), 1 = Paras / Juz (30), 2 = Manazil (7), 3 = Bookmarks
   final RxInt activeIndexTab = 0.obs;
   final RxString searchQuery = ''.obs;
 
@@ -283,11 +283,70 @@ class QuranReaderController extends BaseController {
     );
   }
 
-  /// Reuses [AudioQuranController] (DRY) to play audio recitation of the active Surah.
+  /// Called automatically by [AudioQuranController] during playback so the active Ayah
+  /// highlights and auto-tracks in real time.
+  void onAudioAyahChanged(int surahNumber, int ayahNumber) {
+    if (activeSurah.value.number != surahNumber) {
+      // If continuous playback moved to the next Surah while reader is open, load it seamlessly
+      if (Get.currentRoute == AppRoutes.surahReader) {
+        final SurahMeta nextMeta = QuranAudioData.getSurahByNumber(surahNumber);
+        activeSurah.value = nextMeta;
+        loadSurahContent(surahNumber, targetAyah: ayahNumber);
+      }
+      return;
+    }
+
+    if (activeAyahs.isEmpty) {
+      highlightedAyahNumber.value = ayahNumber;
+      return;
+    }
+
+    final int safeAyah = ayahNumber.clamp(1, activeAyahs.length);
+    if (highlightedAyahNumber.value != safeAyah) {
+      highlightedAyahNumber.value = safeAyah;
+      final QuranAyahModel ay = activeAyahs[safeAyah - 1];
+      settingsService.saveLastReadPosition(
+        surahId: surahNumber,
+        ayahNumber: safeAyah,
+        pageNumber: ay.page,
+      );
+    }
+  }
+
+  /// Starts audio recitation directly from the clicked [ayah].
+  Future<void> playFromAyah(QuranAyahModel ayah) async {
+    await markAyahAsLastRead(ayah);
+    if (Get.isRegistered<AudioQuranController>()) {
+      await Get.find<AudioQuranController>()
+          .playSurahFromAyah(ayah.surahNumber, ayah.numberInSurah);
+    }
+  }
+
+  /// Starts audio recitation directly from [ayahNumber] in the active Surah.
+  Future<void> playAyahNumber(int ayahNumber) async {
+    final int safeAyah = ayahNumber.clamp(1, activeSurah.value.versesCount);
+    highlightedAyahNumber.value = safeAyah;
+    if (Get.isRegistered<AudioQuranController>()) {
+      await Get.find<AudioQuranController>()
+          .playSurahFromAyah(activeSurah.value.number, safeAyah);
+    }
+  }
+
+  /// Toggles PTV-style Tilawat + Urdu Tarjuma audio mode from the reader.
+  Future<void> toggleUrduTarjumaAudio() async {
+    if (Get.isRegistered<AudioQuranController>()) {
+      await Get.find<AudioQuranController>().toggleUrduTarjumaMode();
+    }
+  }
+
+  /// Plays audio recitation of the active Surah starting from the currently highlighted Ayah.
   Future<void> playActiveSurahAudio() async {
     if (Get.isRegistered<AudioQuranController>()) {
       final AudioQuranController audioCtrl = Get.find<AudioQuranController>();
-      await audioCtrl.playSurah(activeSurah.value.number);
+      await audioCtrl.playSurahFromAyah(
+        activeSurah.value.number,
+        highlightedAyahNumber.value,
+      );
     }
   }
 }

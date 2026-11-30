@@ -113,6 +113,113 @@ class AudioQuranScreen extends GetView<AudioQuranController> {
             ),
           ),
 
+          // PTV-Style Tilawat + Urdu Tarjuma Mode & Public Music Folder Offline Banner
+          Padding(
+            padding: ResponsiveUtils.symmetricPadding(
+              horizontal: 14,
+              vertical: 4,
+            ),
+            child: Obx(() {
+              final bool urduMode = controller.isUrduTarjumaMode.value;
+              final int downloadedCount =
+                  controller.downloadedCountForSelectedQari;
+              final bool isBulk = controller.isBulkDownloading.value;
+
+              return Container(
+                padding: ResponsiveUtils.symmetricPadding(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: urduMode
+                      ? context.colorScheme.primaryContainer
+                      .withValues(alpha: 0.55)
+                      : context.colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12.r),
+                  border: Border.all(
+                    color: urduMode
+                        ? context.colorScheme.primary
+                        : context.colorScheme.outlineVariant,
+                  ),
+                ),
+                child: Column(
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.record_voice_over_rounded,
+                          size: 18.sz,
+                          color: context.colorScheme.primary,
+                        ),
+                        8.hSpace,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                'Tilawat + Urdu Tarjuma (PTV Style)',
+                                style: context.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Pehle Ayah ki tilawat phir Urdu awaz mein tarjuma',
+                                style: context.textTheme.labelSmall?.copyWith(
+                                  fontSize: 10.sp,
+                                  color: context.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: urduMode,
+                          onChanged: (bool val) =>
+                              controller.toggleUrduTarjumaMode(val),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.folder_special_rounded,
+                          size: 16.sz,
+                          color: Colors.green,
+                        ),
+                        6.hSpace,
+                        Expanded(
+                          child: Text(
+                            '${controller.savedFolderDisplayPath.value} ($downloadedCount/114 Saved)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (downloadedCount < 114)
+                          TextButton(
+                            onPressed: isBulk
+                                ? null
+                                : controller.downloadAllSurahsForSelectedQari,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.symmetric(horizontal: 8.sz),
+                            ),
+                            child: Text(
+                              isBulk ? 'Downloading...' : 'Download All',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+
           // Search Surah Field
           Padding(
             padding: ResponsiveUtils.symmetricPadding(
@@ -281,7 +388,7 @@ class AudioQuranScreen extends GetView<AudioQuranController> {
                                 )
                               else
                                 IconButton(
-                                  tooltip: 'Download for Offline',
+                                  tooltip: 'Download to Music Folder',
                                   onPressed: () =>
                                       controller.downloadSurah(surah),
                                   icon: Icon(
@@ -310,6 +417,8 @@ class AudioQuranScreen extends GetView<AudioQuranController> {
             final double curMs = controller.position.value.inMilliseconds
                 .toDouble()
                 .clamp(0.0, maxMs > 0 ? maxMs : 1.0);
+            final int activeAyah = controller.currentAyahNumber.value;
+            final bool isUrduTrack = controller.isCurrentTrackUrduTarjuma.value;
 
             return Container(
               padding: EdgeInsets.fromLTRB(14.sz, 8.sz, 14.sz, 12.sz),
@@ -357,6 +466,14 @@ class AudioQuranScreen extends GetView<AudioQuranController> {
                           Text(
                             _formatDuration(controller.position.value),
                             style: TextStyle(fontSize: 10.sp),
+                          ),
+                          Text(
+                            'Ayah $activeAyah / ${active.versesCount}${controller.isUrduTarjumaMode.value ? (isUrduTrack ? ' • اردو ترجمہ' : ' • تلاوت') : ''}',
+                            style: TextStyle(
+                              fontSize: 10.sp,
+                              fontWeight: FontWeight.w700,
+                              color: context.colorScheme.primary,
+                            ),
                           ),
                           Text(
                             _formatDuration(controller.duration.value),

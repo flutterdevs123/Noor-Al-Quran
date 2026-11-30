@@ -35,83 +35,86 @@ class QuranIndexView extends GetView<QuranReaderController> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        // Top Header: Continue Reading + Offline Download Manager
-        Padding(
-          padding: EdgeInsets.fromLTRB(14.sz, 10.sz, 14.sz, 6.sz),
-          child: Column(
-            children: <Widget>[
-              _buildContinueReadingBanner(context),
-              8.vSpace,
-              _buildOfflineDownloadBanner(context),
-            ],
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          // Top Header: Continue Reading + Offline Download Manager
+          Padding(
+            padding: EdgeInsets.fromLTRB(14.sz, 12.sz, 14.sz, 6.sz),
+            child: Column(
+              children: <Widget>[
+                _buildContinueReadingBanner(context),
+                8.vSpace,
+                _buildOfflineDownloadBanner(context),
+              ],
+            ),
           ),
-        ),
 
-        // Search Bar
-        Padding(
-          padding: ResponsiveUtils.symmetricPadding(
-            horizontal: 14,
-            vertical: 4,
-          ),
-          child: TextField(
-            onChanged: (String val) => controller.searchQuery.value = val,
-            decoration: InputDecoration(
-              hintText: 'Search Surah or Para (e.g. Al-Kahf, 18, Amma)...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              isDense: true,
-              filled: true,
-              fillColor: context.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.45),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide.none,
+          // Search Bar
+          Padding(
+            padding: ResponsiveUtils.symmetricPadding(
+              horizontal: 14,
+              vertical: 4,
+            ),
+            child: TextField(
+              onChanged: (String val) => controller.searchQuery.value = val,
+              decoration: InputDecoration(
+                hintText: 'Search Surah or Para (e.g. Al-Kahf, 18, Amma)...',
+                prefixIcon: const Icon(Icons.search_rounded),
+                isDense: true,
+                filled: true,
+                fillColor: context.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.45),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
-        ),
 
-        // Segmented Index Switcher (Surahs | Paras | Manazil | Saved)
-        Padding(
-          padding: ResponsiveUtils.symmetricPadding(
-            horizontal: 14,
-            vertical: 6,
+          // Segmented Index Switcher (Surahs | Paras | Manazil | Saved)
+          Padding(
+            padding: ResponsiveUtils.symmetricPadding(
+              horizontal: 14,
+              vertical: 6,
+            ),
+            child: Obx(() {
+              return SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: const <ButtonSegment<int>>[
+                  ButtonSegment<int>(value: 0, label: Text('Surahs')),
+                  ButtonSegment<int>(value: 1, label: Text('Paras')),
+                  ButtonSegment<int>(value: 2, label: Text('Manazil')),
+                  ButtonSegment<int>(value: 3, label: Text('Saved')),
+                ],
+                selected: <int>{controller.activeIndexTab.value},
+                onSelectionChanged: (Set<int> selection) {
+                  controller.activeIndexTab.value = selection.first;
+                },
+              );
+            }),
           ),
-          child: Obx(() {
-            return SegmentedButton<int>(
-              showSelectedIcon: false,
-              segments: const <ButtonSegment<int>>[
-                ButtonSegment<int>(value: 0, label: Text('Surahs')),
-                ButtonSegment<int>(value: 1, label: Text('Paras')),
-                ButtonSegment<int>(value: 2, label: Text('Manazil')),
-                ButtonSegment<int>(value: 3, label: Text('Saved')),
-              ],
-              selected: <int>{controller.activeIndexTab.value},
-              onSelectionChanged: (Set<int> selection) {
-                controller.activeIndexTab.value = selection.first;
-              },
-            );
-          }),
-        ),
 
-        // Active Index List
-        Expanded(
-          child: Obx(() {
-            switch (controller.activeIndexTab.value) {
-              case 1:
-                return _buildParasList(context);
-              case 2:
-                return _buildManazilList(context);
-              case 3:
-                return _buildBookmarksList(context);
-              default:
-                return _buildSurahsList(context);
-            }
-          }),
-        ),
-      ],
+          // Active Index List
+          Expanded(
+            child: Obx(() {
+              switch (controller.activeIndexTab.value) {
+                case 1:
+                  return _buildParasList(context);
+                case 2:
+                  return _buildManazilList(context);
+                case 3:
+                  return _buildBookmarksList(context);
+                default:
+                  return _buildSurahsList(context);
+              }
+            }),
+          ),
+        ],
+      ),
     );
   }
 

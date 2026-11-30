@@ -1,10 +1,13 @@
-/// Represents an audio reciter (Qari) and their verified MP3Quran server endpoint.
+/// Represents an audio reciter (Qari) and their verified CDN & MP3Quran endpoints.
 class QariModel {
   final String id;
   final String name;
   final String arabicName;
   final String style;
   final String serverUrl;
+  final String quranicAudioSlug;
+  final String ayahEdition;
+  final int ayahBitrate;
 
   const QariModel({
     required this.id,
@@ -12,12 +15,26 @@ class QariModel {
     required this.arabicName,
     required this.style,
     required this.serverUrl,
+    required this.quranicAudioSlug,
+    this.ayahEdition = 'ar.alafasy',
+    this.ayahBitrate = 128,
   });
 
-  /// Returns exact 3-digit padded MP3 URL (e.g. `001.mp3` .. `114.mp3`).
+  /// Primary fast global CDN full-Surah MP3 URL (`001.mp3` .. `114.mp3`).
+  String getPrimarySurahUrl(int surahNumber) {
+    final String padded = surahNumber.toString().padLeft(3, '0');
+    return 'https://download.quranicaudio.com/quran/$quranicAudioSlug/$padded.mp3';
+  }
+
+  /// Secondary MP3Quran server full-Surah MP3 URL (`001.mp3` .. `114.mp3`).
   String getSurahUrl(int surahNumber) {
     final String padded = surahNumber.toString().padLeft(3, '0');
     return '$serverUrl$padded.mp3';
+  }
+
+  /// Returns verified Ayah-by-Ayah MP3 URL for a global Quran Ayah number (`1`..`6236`).
+  String getAyahUrl(int globalAyahNumber) {
+    return 'https://cdn.islamic.network/quran/audio/$ayahBitrate/$ayahEdition/$globalAyahNumber.mp3';
   }
 }
 
@@ -65,6 +82,14 @@ class ParaMeta {
 class QuranAudioData {
   QuranAudioData._();
 
+  /// Classic PTV / Radio Pakistan Urdu Quran translation voice (Shamshad Ali Khan).
+  static const String urduTarjumaEdition = 'ur.khan';
+
+  /// Returns Urdu audio translation MP3 URL for a global Quran Ayah (`1`..`6236`).
+  static String getUrduTarjumaAyahUrl(int globalAyahNumber) {
+    return 'https://cdn.islamic.network/quran/audio/64/$urduTarjumaEdition/$globalAyahNumber.mp3';
+  }
+
   static const List<QariModel> top20Qaris = <QariModel>[
     QariModel(
       id: 'alafasy',
@@ -72,6 +97,9 @@ class QuranAudioData {
       arabicName: 'مشاري راشد العفاسي',
       style: 'Murattal',
       serverUrl: 'https://server8.mp3quran.net/afs/',
+      quranicAudioSlug: 'mishaari_raashid_al_3afaasee',
+      ayahEdition: 'ar.alafasy',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'sudais',
@@ -79,6 +107,9 @@ class QuranAudioData {
       arabicName: 'عبدالرحمن السديس',
       style: 'Murattal (Haramain)',
       serverUrl: 'https://server11.mp3quran.net/sds/',
+      quranicAudioSlug: 'abdurrahmaan_as-sudays',
+      ayahEdition: 'ar.abdurrahmaansudais',
+      ayahBitrate: 64,
     ),
     QariModel(
       id: 'shuraim',
@@ -86,6 +117,9 @@ class QuranAudioData {
       arabicName: 'سعود الشريم',
       style: 'Murattal (Haramain)',
       serverUrl: 'https://server7.mp3quran.net/shur/',
+      quranicAudioSlug: 'sa3ood_al-shuraym',
+      ayahEdition: 'ar.saoodshuraym',
+      ayahBitrate: 64,
     ),
     QariModel(
       id: 'maher',
@@ -93,6 +127,9 @@ class QuranAudioData {
       arabicName: 'ماهر المعيقلي',
       style: 'Murattal (Haramain)',
       serverUrl: 'https://server12.mp3quran.net/maher/',
+      quranicAudioSlug: 'maher_almu3aiqly/year1440',
+      ayahEdition: 'ar.mahermuaiqly',
+      ayahBitrate: 64,
     ),
     QariModel(
       id: 'dosari',
@@ -100,6 +137,9 @@ class QuranAudioData {
       arabicName: 'ياسر الدوسري',
       style: 'Murattal (Haramain)',
       serverUrl: 'https://server11.mp3quran.net/yasser/',
+      quranicAudioSlug: 'yasser_ad-dussary',
+      ayahEdition: 'ar.alafasy',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'ghamdi',
@@ -107,6 +147,9 @@ class QuranAudioData {
       arabicName: 'سعد الغامدي',
       style: 'Murattal',
       serverUrl: 'https://server7.mp3quran.net/s_gmd/',
+      quranicAudioSlug: 'sa3d_al-ghaamidi/complete',
+      ayahEdition: 'ar.alafasy',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'abdul_basit',
@@ -114,6 +157,9 @@ class QuranAudioData {
       arabicName: 'عبدالباسط عبدالصمد',
       style: 'Murattal',
       serverUrl: 'https://server7.mp3quran.net/basit/',
+      quranicAudioSlug: 'abdul_basit_murattal',
+      ayahEdition: 'ar.abdulbasitmurattal',
+      ayahBitrate: 64,
     ),
     QariModel(
       id: 'minshawi',
@@ -121,6 +167,9 @@ class QuranAudioData {
       arabicName: 'محمد صديق المنشاوي',
       style: 'Murattal',
       serverUrl: 'https://server10.mp3quran.net/minsh/',
+      quranicAudioSlug: 'muhammad_siddeeq_al-minshaawee',
+      ayahEdition: 'ar.minshawi',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'husary',
@@ -128,6 +177,9 @@ class QuranAudioData {
       arabicName: 'محمود خليل الحصري',
       style: 'Murattal',
       serverUrl: 'https://server13.mp3quran.net/husr/',
+      quranicAudioSlug: 'mahmood_khaleel_al-husaree',
+      ayahEdition: 'ar.husary',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'ajmy',
@@ -135,6 +187,9 @@ class QuranAudioData {
       arabicName: 'أحمد بن علي العجمي',
       style: 'Murattal',
       serverUrl: 'https://server10.mp3quran.net/ajm/',
+      quranicAudioSlug: 'ahmed_ibn_ali_al-ajamy',
+      ayahEdition: 'ar.ahmedajamy',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'qatami',
@@ -142,6 +197,9 @@ class QuranAudioData {
       arabicName: 'ناصر القطامي',
       style: 'Murattal',
       serverUrl: 'https://server6.mp3quran.net/qtm/',
+      quranicAudioSlug: 'nasser_bin_ali_alqatami',
+      ayahEdition: 'ar.alafasy',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'juhany',
@@ -149,6 +207,9 @@ class QuranAudioData {
       arabicName: 'عبدالله عواد الجهني',
       style: 'Murattal (Haramain)',
       serverUrl: 'https://server13.mp3quran.net/jhn/',
+      quranicAudioSlug: 'abdullaah_3awwaad_al-juhaynee',
+      ayahEdition: 'ar.alafasy',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'baleela',
@@ -156,6 +217,9 @@ class QuranAudioData {
       arabicName: 'بندر بليلة',
       style: 'Murattal (Haramain)',
       serverUrl: 'https://server6.mp3quran.net/balilah/',
+      quranicAudioSlug: 'bandar_baleela',
+      ayahEdition: 'ar.alafasy',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'hudhaify',
@@ -163,6 +227,9 @@ class QuranAudioData {
       arabicName: 'علي الحذيفي',
       style: 'Murattal (Madinah)',
       serverUrl: 'https://server9.mp3quran.net/hthfi/',
+      quranicAudioSlug: 'ali_al-hudhaify',
+      ayahEdition: 'ar.hudhaify',
+      ayahBitrate: 64,
     ),
     QariModel(
       id: 'shatri',
@@ -170,6 +237,9 @@ class QuranAudioData {
       arabicName: 'أبو بكر الشاطري',
       style: 'Murattal',
       serverUrl: 'https://server11.mp3quran.net/shatri/',
+      quranicAudioSlug: 'abu_bakr_ash-shaatree',
+      ayahEdition: 'ar.shaatree',
+      ayahBitrate: 64,
     ),
     QariModel(
       id: 'banna',
@@ -177,6 +247,9 @@ class QuranAudioData {
       arabicName: 'محمود علي البنا',
       style: 'Murattal',
       serverUrl: 'https://server8.mp3quran.net/bna/',
+      quranicAudioSlug: 'mahmood_ali_al-banna',
+      ayahEdition: 'ar.husary',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'jibreel',
@@ -184,6 +257,9 @@ class QuranAudioData {
       arabicName: 'محمد جبريل',
       style: 'Murattal',
       serverUrl: 'https://server8.mp3quran.net/jbrl/',
+      quranicAudioSlug: 'muhammad_jibreel',
+      ayahEdition: 'ar.muhammadjibreel',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'ayyoub',
@@ -191,6 +267,9 @@ class QuranAudioData {
       arabicName: 'محمد أيوب',
       style: 'Murattal (Madinah)',
       serverUrl: 'https://server8.mp3quran.net/ayyub/',
+      quranicAudioSlug: 'muhammad_ayyoob',
+      ayahEdition: 'ar.muhammadayyoub',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'fares',
@@ -198,6 +277,9 @@ class QuranAudioData {
       arabicName: 'فارس عباد',
       style: 'Murattal',
       serverUrl: 'https://server8.mp3quran.net/frs_a/',
+      quranicAudioSlug: 'fares',
+      ayahEdition: 'ar.alafasy',
+      ayahBitrate: 128,
     ),
     QariModel(
       id: 'luhaidan',
@@ -205,6 +287,9 @@ class QuranAudioData {
       arabicName: 'محمد اللحيدان',
       style: 'Murattal',
       serverUrl: 'https://server8.mp3quran.net/lhdan/',
+      quranicAudioSlug: 'muhammad_al_luhaidan',
+      ayahEdition: 'ar.alafasy',
+      ayahBitrate: 128,
     ),
   ];
 
@@ -363,5 +448,28 @@ class QuranAudioData {
   static SurahMeta getSurahByNumber(int surahNumber) {
     final int clamped = surahNumber.clamp(1, allSurahs.length);
     return allSurahs[clamped - 1];
+  }
+
+  /// Converts a 1-based `(surahNumber, ayahInSurah)` coordinate into a global Quran Ayah (`1`..`6236`).
+  static int toGlobalAyahNumber(int surahNumber, int ayahInSurah) {
+    final int safeSurah = surahNumber.clamp(1, allSurahs.length);
+    int offset = 0;
+    for (int i = 0; i < safeSurah - 1; i++) {
+      offset += allSurahs[i].versesCount;
+    }
+    final int safeAyah = ayahInSurah.clamp(1, allSurahs[safeSurah - 1].versesCount);
+    return offset + safeAyah;
+  }
+
+  /// Converts a global Quran Ayah (`1`..`6236`) back into `(surah, ayah)` coordinates.
+  static ({int surah, int ayah}) fromGlobalAyahNumber(int globalAyahNumber) {
+    int remaining = globalAyahNumber.clamp(1, 6236);
+    for (final SurahMeta surah in allSurahs) {
+      if (remaining <= surah.versesCount) {
+        return (surah: surah.number, ayah: remaining);
+      }
+      remaining -= surah.versesCount;
+    }
+    return (surah: 114, ayah: 6);
   }
 }

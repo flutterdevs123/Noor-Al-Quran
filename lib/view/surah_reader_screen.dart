@@ -31,6 +31,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _ayahKeys = <int, GlobalKey>{};
   int? _lastScrolledSurah;
+  int? _lastAutoTrackedAyah;
 
   @override
   void dispose() {
@@ -38,13 +39,40 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
     super.dispose();
   }
 
-  void _scrollToTargetAyahIfNeeded(int surahNumber, int targetAyah, int total) {
-    if (_lastScrolledSurah == surahNumber && targetAyah <= 1) return;
+  void _scrollToTargetAyahIfNeeded({
+    required int surahNumber,
+    required int targetAyah,
+    required int total,
+    required bool isAudioTracking,
+  }) {
+    final bool isNewSurah = _lastScrolledSurah != surahNumber;
+    final bool isNewTrackedAyah =
+        isAudioTracking && _lastAutoTrackedAyah != targetAyah;
+
+    if (!isNewSurah && !isNewTrackedAyah) return;
+
     _lastScrolledSurah = surahNumber;
-    if (targetAyah <= 1 || total <= 1) return;
+    if (isAudioTracking) {
+      _lastAutoTrackedAyah = targetAyah;
+    }
+
+    if (targetAyah <= 1 && !isAudioTracking) return;
+    if (total <= 1) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
+
+      final BuildContext? directCtx = _ayahKeys[targetAyah]?.currentContext;
+      if (directCtx != null) {
+        Scrollable.ensureVisible(
+          directCtx,
+          alignment: 0.12,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+        );
+        return;
+      }
+
       final double maxScroll = _scrollController.position.maxScrollExtent;
       final double estimatedOffset =
       ((targetAyah - 1) / total * maxScroll).clamp(0.0, maxScroll);
@@ -55,7 +83,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
         if (itemCtx != null) {
           Scrollable.ensureVisible(
             itemCtx,
-            alignment: 0.08,
+            alignment: 0.12,
             duration: const Duration(milliseconds: 280),
           );
         }
@@ -65,6 +93,10 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
 
   void _openReaderSettingsSheet(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final AudioQuranController? audioCtrl =
+    Get.isRegistered<AudioQuranController>()
+        ? Get.find<AudioQuranController>()
+        : null;
 
     showModalBottomSheet<void>(
       context: context,
@@ -99,6 +131,21 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                     value: settings.isMushaf16LineMode.value,
                     onChanged: settings.setMushaf16LineMode,
                   ),
+
+                  // PTV-Style Tilawat + Urdu Tarjuma Audio Toggle
+                  if (audioCtrl != null)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Tilawat + Urdu Tarjuma Audio (PTV Style)',
+                      ),
+                      subtitle: const Text(
+                        'Recites Arabic Ayah followed by Urdu audio translation',
+                      ),
+                      value: audioCtrl.isUrduTarjumaMode.value,
+                      onChanged: (bool val) =>
+                          audioCtrl.toggleUrduTarjumaMode(val),
+                    ),
 
                   // Urdu Translation Toggle
                   SwitchListTile(
@@ -167,11 +214,18 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
           controller.settingsService.isMushaf16LineMode.value;
       final int manzilNumber = controller.getManzilForSurah(surah.number);
 
+      final bool isAudioActiveForSurah = audioCtrl != null &&
+          audioCtrl.currentSurah.value?.number == surah.number &&
+          (audioCtrl.isPlaying.value || audioCtrl.isBuffering.value);
+      final int? playingAyahNum =
+      isAudioActiveForSurah ? audioCtrl.currentAyahNumber.value : null;
+
       if (!isLoading && !is16LineMode && ayahs.isNotEmpty) {
         _scrollToTargetAyahIfNeeded(
-          surah.number,
-          controller.highlightedAyahNumber.value,
-          ayahs.length,
+          surahNumber: surah.number,
+          targetAyah: controller.highlightedAyahNumber.value,
+          total: ayahs.length,
+          isAudioTracking: isAudioActiveForSurah,
         );
       }
 
@@ -282,82 +336,176 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
             ? const Center(child: CircularProgressIndicator())
             : ayahs.isEmpty
             ? _buildOfflineRetryState(context, textTheme, surah)
-            : is16LineMode
-            ? Mushaf16LineReader(
-          key: ValueKey<int>(surah.number),
-          surah: surah,
-          ayahs: ayahs,
-          initialAyahNumber:
-          controller.highlightedAyahNumber.value,
-          isAyahBookmarked:
-          controller.settingsService.isAyahBookmarked,
-          onPageAyahFocused: controller.markAyahAsLastRead,
-          onToggleBookmark:
-          controller.settingsService.toggleBookmarkAyah,
-          onRequestNextSurah: surah.number < 114
-              ? () => controller.openSurah(
-            surahNumber: surah.number + 1,
-          )
-              : null,
-          onRequestPreviousSurah: surah.number > 1
-              ? () => controller.openSurah(
-            surahNumber: surah.number - 1,
-          )
-              : null,
-        )
-            : ListView.builder(
-          controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(
-            14.sz,
-            10.sz,
-            14.sz,
-            28.sz,
-          ),
-          itemCount:
-          ayahs.length + (showBismillahHeader ? 1 : 0),
-          itemBuilder: (BuildContext context, int index) {
-            if (showBismillahHeader && index == 0) {
-              return _buildBismillahCard(context, surah);
-            }
-
-            final int ayahIdx =
-            showBismillahHeader ? index - 1 : index;
-            final QuranAyahModel ayah = ayahs[ayahIdx];
-            final bool isLastInSurah =
-                ayahIdx == ayahs.length - 1;
-            final bool isRukuEnd = isLastInSurah ||
-                ayahs[ayahIdx + 1].ruku != ayah.ruku;
-
-            final GlobalKey key = _ayahKeys.putIfAbsent(
-              ayah.numberInSurah,
-                  () => GlobalKey(),
-            );
-
-            return KeyedSubtree(
-              key: key,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _buildPremiumAyahCard(
-                    context: context,
-                    textTheme: textTheme,
-                    ayah: ayah,
-                    manzilNumber: manzilNumber,
-                  ),
-                  if (isRukuEnd)
-                    _buildRukuDividerBanner(
-                      context: context,
-                      textTheme: textTheme,
-                      rukuNumber: ayah.ruku,
-                    ),
-                ],
+            : Column(
+          children: <Widget>[
+            // Live Recitation & PTV Urdu Tarjuma Control Strip when Audio is Active
+            if (audioCtrl != null && isAudioActiveForSurah)
+              _buildLiveAudioTrackingBar(
+                context: context,
+                textTheme: textTheme,
+                audioCtrl: audioCtrl,
+                surah: surah,
               ),
-            );
-          },
+            Expanded(
+              child: is16LineMode
+                  ? Mushaf16LineReader(
+                key: ValueKey<int>(surah.number),
+                surah: surah,
+                ayahs: ayahs,
+                initialAyahNumber:
+                controller.highlightedAyahNumber.value,
+                playingAyahNumber: playingAyahNum,
+                isAyahBookmarked:
+                controller.settingsService.isAyahBookmarked,
+                onPageAyahFocused:
+                controller.markAyahAsLastRead,
+                onPlayFromAyah: controller.playFromAyah,
+                onToggleBookmark: controller
+                    .settingsService.toggleBookmarkAyah,
+                onRequestNextSurah: surah.number < 114
+                    ? () => controller.openSurah(
+                  surahNumber: surah.number + 1,
+                )
+                    : null,
+                onRequestPreviousSurah: surah.number > 1
+                    ? () => controller.openSurah(
+                  surahNumber: surah.number - 1,
+                )
+                    : null,
+              )
+                  : ListView.builder(
+                controller: _scrollController,
+                padding: EdgeInsets.fromLTRB(
+                  14.sz,
+                  10.sz,
+                  14.sz,
+                  28.sz,
+                ),
+                itemCount: ayahs.length +
+                    (showBismillahHeader ? 1 : 0),
+                itemBuilder: (BuildContext context, int index) {
+                  if (showBismillahHeader && index == 0) {
+                    return _buildBismillahCard(context, surah);
+                  }
+
+                  final int ayahIdx =
+                  showBismillahHeader ? index - 1 : index;
+                  final QuranAyahModel ayah = ayahs[ayahIdx];
+                  final bool isLastInSurah =
+                      ayahIdx == ayahs.length - 1;
+                  final bool isRukuEnd = isLastInSurah ||
+                      ayahs[ayahIdx + 1].ruku != ayah.ruku;
+
+                  final GlobalKey key = _ayahKeys.putIfAbsent(
+                    ayah.numberInSurah,
+                        () => GlobalKey(),
+                  );
+
+                  return KeyedSubtree(
+                    key: key,
+                    child: Column(
+                      crossAxisAlignment:
+                      CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        _buildPremiumAyahCard(
+                          context: context,
+                          textTheme: textTheme,
+                          ayah: ayah,
+                          manzilNumber: manzilNumber,
+                          playingAyahNumber: playingAyahNum,
+                        ),
+                        if (isRukuEnd)
+                          _buildRukuDividerBanner(
+                            context: context,
+                            textTheme: textTheme,
+                            rukuNumber: ayah.ruku,
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
         bottomNavigationBar: is16LineMode
             ? null
             : _buildSurahSwitcherBar(context, textTheme, surah),
+      );
+    });
+  }
+
+  /// Compact live tracking bar shown during playback with Ayah indicator
+  /// and 1-tap PTV-Style Tilawat + Urdu Tarjuma audio toggle.
+  Widget _buildLiveAudioTrackingBar({
+    required BuildContext context,
+    required TextTheme textTheme,
+    required AudioQuranController audioCtrl,
+    required SurahMeta surah,
+  }) {
+    return Obx(() {
+      final int activeAyah = audioCtrl.currentAyahNumber.value;
+      final bool urduMode = audioCtrl.isUrduTarjumaMode.value;
+      final bool isUrduTrack = audioCtrl.isCurrentTrackUrduTarjuma.value;
+
+      return Container(
+        padding: ResponsiveUtils.symmetricPadding(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: context.colorScheme.primaryContainer.withValues(alpha: 0.72),
+          border: Border(
+            bottom: BorderSide(
+              color: context.colorScheme.primary.withValues(alpha: 0.3),
+            ),
+          ),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              Icons.graphic_eq_rounded,
+              size: 18.sz,
+              color: context.colorScheme.primary,
+            ),
+            8.hSpace,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    'Ayah $activeAyah / ${surah.versesCount}${urduMode ? (isUrduTrack ? ' • اردو ترجمہ' : ' • تلاوت') : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: context.colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  Text(
+                    audioCtrl.selectedQari.value.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      fontSize: 10.sp,
+                      color: context.colorScheme.onPrimaryContainer
+                          .withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            FilterChip(
+              visualDensity: VisualDensity.compact,
+              selected: urduMode,
+              label: Text(
+                '+ اردو ترجمہ',
+                style: textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onSelected: (bool val) => audioCtrl.toggleUrduTarjumaMode(val),
+            ),
+          ],
+        ),
       );
     });
   }
@@ -405,13 +553,16 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
     required TextTheme textTheme,
     required QuranAyahModel ayah,
     required int manzilNumber,
+    int? playingAyahNumber,
   }) {
     final String paraQuarterAr = controller.getParaQuarterArabicLabel(ayah);
 
     return Obx(() {
       final settings = controller.settingsService;
+      final bool isPlayingThis = playingAyahNumber == ayah.numberInSurah;
       final bool isHighlighted =
-          controller.highlightedAyahNumber.value == ayah.numberInSurah;
+          controller.highlightedAyahNumber.value == ayah.numberInSurah ||
+              isPlayingThis;
       final bool isBookmarked =
       settings.isAyahBookmarked(ayah.surahNumber, ayah.numberInSurah);
 
@@ -426,7 +577,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
             color: isHighlighted
                 ? context.colorScheme.primary
                 : context.appColors.mushafBorder,
-            width: isHighlighted ? 1.4 : 1.0,
+            width: isHighlighted ? 1.5 : 1.0,
           ),
         ),
         child: InkWell(
@@ -498,6 +649,18 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                           ),
                         ),
                       ],
+                      IconButton(
+                        tooltip: 'Play from this Ayah',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          isPlayingThis
+                              ? Icons.volume_up_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 20.sz,
+                          color: context.colorScheme.primary,
+                        ),
+                        onPressed: () => controller.playFromAyah(ayah),
+                      ),
                       IconButton(
                         tooltip: 'Copy Ayah',
                         visualDensity: VisualDensity.compact,
@@ -740,6 +903,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
               onPressed: hasPrev
                   ? () {
                 _lastScrolledSurah = null;
+                _lastAutoTrackedAyah = null;
                 controller.openSurah(surahNumber: surah.number - 1);
               }
                   : null,
@@ -756,6 +920,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
               onPressed: hasNext
                   ? () {
                 _lastScrolledSurah = null;
+                _lastAutoTrackedAyah = null;
                 controller.openSurah(surahNumber: surah.number + 1);
               }
                   : null,
